@@ -1,0 +1,528 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Dashboard Análisis - Estrellas Semáforo</title>
+<style>
+  :root {
+    --bg: #0f172a;
+    --panel: #1e293b;
+    --panel-2: #273449;
+    --border: #334155;
+    --text: #e2e8f0;
+    --muted: #94a3b8;
+    --ok: #10b981;
+    --info: #3b82f6;
+    --warning: #f59e0b;
+    --critical: #ef4444;
+    --accent: #6366f1;
+  }
+  * { box-sizing: border-box; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    margin: 0;
+    padding: 20px;
+    line-height: 1.5;
+  }
+  header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 24px;
+    padding-bottom: 16px;
+    border-bottom: 1px solid var(--border);
+  }
+  h1 { margin: 0; font-size: 24px; }
+  .subtitle { color: var(--muted); font-size: 13px; }
+  .grid {
+    display: grid;
+    gap: 16px;
+    margin-bottom: 24px;
+  }
+  .grid-kpi { grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); }
+  .grid-semaforo { grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }
+  .card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 16px;
+  }
+  .kpi-card .label {
+    font-size: 12px;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    color: var(--muted);
+    margin-bottom: 8px;
+  }
+  .kpi-card .value {
+    font-size: 32px;
+    font-weight: 700;
+    line-height: 1;
+  }
+  .kpi-card .pct {
+    font-size: 12px;
+    color: var(--muted);
+    margin-top: 6px;
+  }
+  .kpi-card.ok .value { color: var(--ok); }
+  .kpi-card.info .value { color: var(--info); }
+  .kpi-card.warning .value { color: var(--warning); }
+  .kpi-card.critical .value { color: var(--critical); }
+  .kpi-card.accent .value { color: var(--accent); }
+  .semaforo-card {
+    text-align: center;
+    position: relative;
+    overflow: hidden;
+  }
+  .semaforo-card .circle {
+    width: 60px;
+    height: 60px;
+    border-radius: 50%;
+    margin: 0 auto 12px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 24px;
+  }
+  .semaforo-card.ok .circle { background: var(--ok); box-shadow: 0 0 20px rgba(16, 185, 129, 0.5); }
+  .semaforo-card.info .circle { background: var(--info); box-shadow: 0 0 20px rgba(59, 130, 246, 0.5); }
+  .semaforo-card.warning .circle { background: var(--warning); box-shadow: 0 0 20px rgba(245, 158, 11, 0.5); }
+  .semaforo-card.critical .circle { background: var(--critical); box-shadow: 0 0 20px rgba(239, 68, 68, 0.5); animation: pulse 2s infinite; }
+  @keyframes pulse {
+    0%, 100% { box-shadow: 0 0 20px rgba(239, 68, 68, 0.5); }
+    50% { box-shadow: 0 0 35px rgba(239, 68, 68, 0.8); }
+  }
+  .semaforo-card .level { font-weight: 600; font-size: 14px; text-transform: uppercase; letter-spacing: 1px; }
+  .semaforo-card .count { font-size: 36px; font-weight: 700; margin: 8px 0; }
+  .semaforo-card .percent { font-size: 12px; color: var(--muted); }
+  section { margin-bottom: 24px; }
+  h2 { font-size: 16px; text-transform: uppercase; letter-spacing: 1px; color: var(--muted); margin: 0 0 12px; }
+  .controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 12px;
+    align-items: center;
+  }
+  .controls input[type="text"], .controls select {
+    background: var(--panel-2);
+    border: 1px solid var(--border);
+    color: var(--text);
+    padding: 8px 12px;
+    border-radius: 6px;
+    font-size: 13px;
+  }
+  .controls input[type="text"] { flex: 1; min-width: 200px; }
+  .chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 12px;
+    border-radius: 16px;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    user-select: none;
+    border: 1px solid var(--border);
+    background: var(--panel-2);
+    color: var(--text);
+    transition: all 0.15s;
+  }
+  .chip:hover { transform: translateY(-1px); }
+  .chip.active.ok { background: var(--ok); border-color: var(--ok); }
+  .chip.active.info { background: var(--info); border-color: var(--info); }
+  .chip.active.warning { background: var(--warning); border-color: var(--warning); }
+  .chip.active.critical { background: var(--critical); border-color: var(--critical); }
+  .chip.active.all { background: var(--accent); border-color: var(--accent); }
+  .table-wrap {
+    overflow-x: auto;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    max-height: 600px;
+    overflow-y: auto;
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+  }
+  th, td {
+    padding: 10px 12px;
+    text-align: left;
+    border-bottom: 1px solid var(--border);
+    white-space: nowrap;
+  }
+  th {
+    background: var(--panel-2);
+    position: sticky;
+    top: 0;
+    font-weight: 600;
+    text-transform: uppercase;
+    font-size: 11px;
+    letter-spacing: 0.5px;
+    color: var(--muted);
+    z-index: 10;
+  }
+  tbody tr:hover { background: rgba(99, 102, 241, 0.08); }
+  .badge {
+    display: inline-block;
+    padding: 3px 8px;
+    border-radius: 4px;
+    font-size: 11px;
+    font-weight: 600;
+    text-transform: uppercase;
+  }
+  .badge.ok { background: rgba(16, 185, 129, 0.2); color: var(--ok); }
+  .badge.info { background: rgba(59, 130, 246, 0.2); color: var(--info); }
+  .badge.warning { background: rgba(245, 158, 11, 0.2); color: var(--warning); }
+  .badge.critical { background: rgba(239, 68, 68, 0.2); color: var(--critical); }
+  .row-num { color: var(--muted); font-family: monospace; }
+  .exp-cell { white-space: normal; max-width: 400px; font-size: 12px; color: var(--muted); }
+  details summary {
+    cursor: pointer;
+    color: var(--accent);
+    font-size: 12px;
+  }
+  details[open] summary { margin-bottom: 6px; }
+  .id-cell { font-family: monospace; font-weight: 600; }
+  .stats {
+    display: flex;
+    justify-content: space-between;
+    padding: 10px 12px;
+    background: var(--panel-2);
+    border-radius: 6px;
+    font-size: 12px;
+    color: var(--muted);
+    margin-bottom: 12px;
+  }
+  .export-btn {
+    background: var(--accent);
+    color: white;
+    border: none;
+    padding: 8px 16px;
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 13px;
+    font-weight: 600;
+  }
+  .export-btn:hover { background: #4f46e5; }
+  .fp-marker {
+    display: inline-block;
+    background: var(--accent);
+    color: white;
+    padding: 2px 6px;
+    border-radius: 3px;
+    font-size: 10px;
+    margin-left: 4px;
+    font-weight: 600;
+  }
+  .loading {
+    text-align: center;
+    padding: 40px;
+    color: var(--muted);
+  }
+  .bar-chart { display: flex; flex-direction: column; gap: 8px; }
+  .bar-row {
+    display: grid;
+    grid-template-columns: 200px 1fr 80px;
+    gap: 12px;
+    align-items: center;
+    font-size: 13px;
+  }
+  .bar-label { color: var(--text); }
+  .bar-bg { background: var(--panel-2); border-radius: 4px; height: 24px; overflow: hidden; position: relative; }
+  .bar-fill {
+    height: 100%;
+    background: linear-gradient(90deg, var(--accent), #8b5cf6);
+    transition: width 0.5s ease;
+    display: flex;
+    align-items: center;
+    padding-left: 8px;
+    color: white;
+    font-size: 11px;
+    font-weight: 600;
+  }
+  .bar-value { text-align: right; font-weight: 600; color: var(--text); }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>🚦 Dashboard de Análisis - Estrellas Semáforo</h1>
+    <div class="subtitle">Comparación Tabla Excel vs eventos_app vs ventas | Fecha de corte: 06/08/2026</div>
+  </div>
+  <div>
+    <button class="export-btn" onclick="exportCSV()">⬇ Exportar CSV</button>
+  </div>
+</header>
+
+<section>
+  <h2>Resumen Ejecutivo (KPIs)</h2>
+  <div class="grid grid-kpi" id="kpi-container"></div>
+</section>
+
+<section>
+  <h2>Semáforo de Alertas</h2>
+  <div class="grid grid-semaforo" id="semaforo-container"></div>
+</section>
+
+<section>
+  <h2>Distribución por Tipo de Discrepancia</h2>
+  <div class="card">
+    <div class="bar-chart" id="bar-chart"></div>
+  </div>
+</section>
+
+<section>
+  <h2>Detalle de Discrepancias (<span id="row-count">0</span> registros)</h2>
+  <div class="controls">
+    <input type="text" id="search" placeholder="🔍 Buscar por ID, estado o texto en explicación...">
+    <select id="tipo-filter">
+      <option value="">Todos los tipos</option>
+      <option value="COINCIDE_TOTAL">COINCIDE_TOTAL</option>
+      <option value="SOLO_EN_TABLA">SOLO_EN_TABLA</option>
+      <option value="SOLO_EN_EVENTOS">SOLO_EN_EVENTOS</option>
+      <option value="SOLO_EN_VENTAS">SOLO_EN_VENTAS</option>
+    </select>
+    <span class="chip all active" data-level="ALL">Todos</span>
+    <span class="chip ok" data-level="OK">🟢 OK</span>
+    <span class="chip info" data-level="INFO">🔵 INFO</span>
+    <span class="chip warning" data-level="WARNING">🟡 WARNING</span>
+    <span class="chip critical" data-level="CRITICAL">🔴 CRITICAL</span>
+  </div>
+  <div class="stats">
+    <span>Mostrando <strong id="visible-count">0</strong> de <strong id="total-count">0</strong> registros</span>
+    <span id="last-update"></span>
+  </div>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>#</th>
+          <th>ID</th>
+          <th>Nivel</th>
+          <th>Tipo Discrepancia</th>
+          <th>Estado Tabla</th>
+          <th>Estado Eventos</th>
+          <th>Cant. Tabla</th>
+          <th>Cant. Eventos</th>
+          <th>Apariciones</th>
+          <th>Prod/Apar.</th>
+          <th>Fecha Tabla</th>
+          <th>Fecha Eventos</th>
+          <th>Explicación</th>
+        </tr>
+      </thead>
+      <tbody id="table-body">
+        <tr><td colspan="13" class="loading">Cargando datos...</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<script>
+let allData = [];
+let filteredData = [];
+let activeLevel = 'ALL';
+
+async function loadData() {
+  try {
+    const resp = await fetch('./all_records.json');
+    if (!resp.ok) throw new Error('No se pudo cargar all_records.json');
+    allData = await resp.json();
+    filteredData = allData;
+    renderAll();
+  } catch (e) {
+    document.getElementById('table-body').innerHTML =
+      `<tr><td colspan="13" class="loading">❌ Error cargando datos: ${e.message}<br>
+       Asegúrate de abrir este archivo mediante un servidor web (ej: <code>python -m http.server</code>)
+       o coloca all_records.json junto a este HTML.</td></tr>`;
+  }
+}
+
+function renderAll() {
+  renderKPIs();
+  renderSemaforo();
+  renderBarChart();
+  renderTable();
+  document.getElementById('total-count').textContent = allData.length;
+  document.getElementById('last-update').textContent =
+    'Actualizado: ' + new Date().toLocaleString('es-CO');
+}
+
+function computeStats() {
+  const stats = {
+    total: allData.length,
+    ok: 0, info: 0, warning: 0, critical: 0,
+    tipos: {},
+    coinciden: 0,
+    solo_tabla: 0,
+    solo_eventos: 0,
+    solo_ventas: 0,
+    estado_difiere: 0,
+    cantidad_difiere: 0,
+    ambos_difieren: 0,
+    falsos_positivos: 0,
+    pct_coincidencia: 0
+  };
+  allData.forEach(r => {
+    stats[r.nivel_alerta.toLowerCase()] = (stats[r.nivel_alerta.toLowerCase()] || 0) + 1;
+    stats.tipos[r.tipo_discrepancia] = (stats.tipos[r.tipo_discrepancia] || 0) + 1;
+    if (r.tipo_discrepancia === 'COINCIDE_TOTAL') stats.coinciden++;
+    if (r.tipo_discrepancia === 'SOLO_EN_TABLA') stats.solo_tabla++;
+    if (r.tipo_discrepancia === 'SOLO_EN_EVENTOS') stats.solo_eventos++;
+    if (r.tipo_discrepancia === 'SOLO_EN_VENTAS') stats.solo_ventas++;
+    if (r.tipo_discrepancia && r.tipo_discrepancia.startsWith('ESTADO_')) stats.estado_difiere++;
+    if (r.tipo_discrepancia === 'CANTIDAD_DIFIERE') stats.cantidad_difiere++;
+    if (r.tipo_discrepancia === 'ESTADO_Y_CANTIDAD_DIFIERE') stats.ambos_difieren++;
+    if (r.es_falso_positivo_cantidad) stats.falsos_positivos++;
+  });
+  stats.difieren = stats.total - stats.coinciden;
+  stats.pct_coincidencia = ((stats.coinciden / stats.total) * 100).toFixed(1);
+  return stats;
+}
+
+function renderKPIs() {
+  const s = computeStats();
+  const container = document.getElementById('kpi-container');
+  const items = [
+    { cls: 'accent', label: 'Total IDs Únicos', value: s.total.toLocaleString() },
+    { cls: 'ok', label: 'Coinciden Total', value: s.coinciden.toLocaleString(), pct: s.pct_coincidencia + '% del total' },
+    { cls: 'warning', label: 'Difieren', value: s.difieren.toLocaleString(), pct: ((s.difieren/s.total)*100).toFixed(1) + '% del total' },
+    { cls: 'warning', label: 'Solo en Tabla', value: s.solo_tabla.toLocaleString(), pct: 'En Excel pero no en app' },
+    { cls: 'info', label: 'Solo en Eventos', value: s.solo_eventos.toLocaleString(), pct: 'En app pero no en Excel' },
+    { cls: 'critical', label: 'Críticas', value: s.critical.toLocaleString(), pct: 'Requieren atención urgente' },
+    { cls: 'warning', label: 'Warnings', value: s.warning.toLocaleString(), pct: 'Requieren revisión' },
+    { cls: 'info', label: 'Info', value: s.info.toLocaleString(), pct: 'Discrepancias menores' },
+    { cls: 'accent', label: 'Falsos Positivos Corregidos', value: s.falsos_positivos.toLocaleString(), pct: 'Por lógica de query3' }
+  ];
+  container.innerHTML = items.map(it => `
+    <div class="card kpi-card ${it.cls}">
+      <div class="label">${it.label}</div>
+      <div class="value">${it.value}</div>
+      <div class="pct">${it.pct || ''}</div>
+    </div>
+  `).join('');
+}
+
+function renderSemaforo() {
+  const s = computeStats();
+  const container = document.getElementById('semaforo-container');
+  const total = s.total;
+  const items = [
+    { level: 'ok', label: 'OK', icon: '✓', count: s.ok, color: 'ok' },
+    { level: 'info', label: 'INFO', icon: 'i', count: s.info, color: 'info' },
+    { level: 'warning', label: 'WARNING', icon: '!', count: s.warning, color: 'warning' },
+    { level: 'critical', label: 'CRITICAL', icon: '✕', count: s.critical, color: 'critical' }
+  ];
+  container.innerHTML = items.map(it => `
+    <div class="card semaforo-card ${it.color}">
+      <div class="circle">${it.icon}</div>
+      <div class="level">${it.label}</div>
+      <div class="count">${it.count.toLocaleString()}</div>
+      <div class="percent">${total > 0 ? ((it.count/total)*100).toFixed(1) : 0}% del total</div>
+    </div>
+  `).join('');
+}
+
+function renderBarChart() {
+  const s = computeStats();
+  const container = document.getElementById('bar-chart');
+  const tipos = Object.entries(s.tipos).sort((a,b) => b[1] - a[1]);
+  const max = Math.max(...tipos.map(t => t[1]));
+  container.innerHTML = tipos.map(([tipo, cant]) => {
+    const pct = ((cant/s.total)*100).toFixed(1);
+    const widthPct = (cant/max)*100;
+    return `
+      <div class="bar-row">
+        <div class="bar-label">${tipo}</div>
+        <div class="bar-bg"><div class="bar-fill" style="width:${widthPct}%">${pct}%</div></div>
+        <div class="bar-value">${cant.toLocaleString()}</div>
+      </div>
+    `;
+  }).join('');
+}
+
+function renderTable() {
+  const tbody = document.getElementById('table-body');
+  const search = document.getElementById('search').value.toLowerCase();
+  const tipoFilter = document.getElementById('tipo-filter').value;
+  filteredData = allData.filter(r => {
+    if (activeLevel !== 'ALL' && r.nivel_alerta !== activeLevel) return false;
+    if (tipoFilter && r.tipo_discrepancia !== tipoFilter) return false;
+    if (search) {
+      const haystack = [
+        r.external_id, r.estado_tabla, r.estado_eventos_app,
+        r.tipo_discrepancia, r.explicacion
+      ].filter(Boolean).join(' ').toLowerCase();
+      if (!haystack.includes(search)) return false;
+    }
+    return true;
+  });
+  document.getElementById('row-count').textContent = filteredData.length.toLocaleString();
+  document.getElementById('visible-count').textContent = filteredData.length.toLocaleString();
+  if (filteredData.length === 0) {
+    tbody.innerHTML = '<tr><td colspan="13" class="loading">No hay registros que coincidan con los filtros.</td></tr>';
+    return;
+  }
+  const rows = filteredData.slice(0, 1000).map((r, idx) => `
+    <tr>
+      <td class="row-num">${idx + 1}</td>
+      <td class="id-cell">${r.external_id}${r.es_falso_positivo_cantidad ? '<span class="fp-marker" title="Falso positivo corregido por query3">FP</span>' : ''}</td>
+      <td><span class="badge ${r.nivel_alerta.toLowerCase()}">${r.nivel_alerta}</span></td>
+      <td>${r.tipo_discrepancia || ''}</td>
+      <td>${r.estado_tabla || '-'}</td>
+      <td>${r.estado_eventos_app || '-'}</td>
+      <td>${r.cantidad_tabla || 0}</td>
+      <td>${r.cantidad_eventos_app || 0}</td>
+      <td>${r.apariciones_eventos || 0}</td>
+      <td>${r.productos_por_aparicion != null ? Number(r.productos_por_aparicion).toFixed(2) : '-'}</td>
+      <td>${r.fecha_tabla || '-'}</td>
+      <td>${r.fecha_eventos ? r.fecha_eventos.substring(0,10) : '-'}</td>
+      <td class="exp-cell">${r.explicacion || ''}</td>
+    </tr>
+  `).join('');
+  tbody.innerHTML = rows + (filteredData.length > 1000 ?
+    `<tr><td colspan="13" class="loading">Mostrando primeros 1,000 de ${filteredData.length.toLocaleString()} registros. Usa los filtros o exporta a CSV para ver todos.</td></tr>` : '');
+}
+
+document.querySelectorAll('.chip').forEach(chip => {
+  chip.addEventListener('click', () => {
+    document.querySelectorAll('.chip').forEach(c => c.classList.remove('active'));
+    chip.classList.add('active');
+    activeLevel = chip.dataset.level;
+    renderTable();
+  });
+});
+document.getElementById('search').addEventListener('input', renderTable);
+document.getElementById('tipo-filter').addEventListener('change', renderTable);
+
+function exportCSV() {
+  const headers = ['external_id','nivel_alerta','tipo_discrepancia','estado_tabla','estado_eventos_app',
+    'estado_ventas','cantidad_tabla','apariciones_eventos','cantidad_eventos_app','cantidad_ventas',
+    'productos_por_aparicion','es_falso_positivo_cantidad','fecha_tabla','fecha_eventos','fecha_ventas','explicacion'];
+  const csv = [headers.join(',')].concat(filteredData.map(r =>
+    headers.map(h => {
+      const v = r[h];
+      if (v === null || v === undefined) return '';
+      const s = String(v).replace(/"/g, '""');
+      return /[,"\n]/.test(s) ? `"${s}"` : s;
+    }).join(',')
+  )).join('\n');
+  const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `analisis_${new Date().toISOString().substring(0,10)}.csv`;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+loadData();
+</script>
+</body>
+</html>

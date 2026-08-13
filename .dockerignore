@@ -1,0 +1,16 @@
+# Archivos que NO deben entrar al contexto de Docker
+.git
+.gitignore
+.dockerignore
+README.md
+PLAN_ANALISIS_TABLAS.md
+*.md
+.vscode
+.idea
+node_modules
+__pycache__
+*.pyc
+.env
+.env.*
+scripts/refresh_data.py
+scripts/*.log
